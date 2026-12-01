@@ -19,6 +19,7 @@ h1{font-size:28px;font-weight:900;margin:14px 0 4px}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:16px}
 .num{font-size:12px;letter-spacing:.14em;color:var(--or2);font-weight:700}
 h2{font-size:19px;font-weight:900;margin:4px 0 12px}
+.rec{margin-top:12px;text-align:center}.recor{color:var(--mut);font-size:13px;margin-bottom:8px}.recbtn{width:100%;padding:15px;border-radius:14px;border:2px solid #e23b3b;background:#2a1212;color:#fff;font:inherit;font-weight:900;font-size:17px;cursor:pointer}.recbtn.on{background:#e23b3b;animation:rp 1s infinite}@keyframes rp{50%{opacity:.75}}#recDev{width:100%;margin-bottom:8px;padding:10px;border-radius:10px;background:#1b1b1f;color:#fff;border:1px solid #3a3a40;font:inherit}.recmeter{height:8px;border-radius:6px;background:#26262b;margin:10px 0 6px;overflow:hidden}.recmeter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3c3,#fc3,#e33);transition:width .08s}.recinfo{color:var(--mut);font-size:13px}#recPlay{width:100%;margin-top:8px}
 .drop{border:2px dashed #3a3a40;border-radius:16px;padding:22px;text-align:center;cursor:pointer;color:var(--mut);font-size:14px;display:block}
 .drop:hover,.drop.over{border-color:var(--or);color:var(--txt)}
 .drop b{display:block;color:var(--txt);font-size:16px;margin-bottom:4px}
@@ -60,6 +61,15 @@ canvas{width:100%;height:70px;margin-top:12px;border-radius:10px;background:#0f0
   <section class="box">
     <div class="num">PASO 1</div><h2>Voz del locutor</h2>
     <label class="drop" id="dVoz"><b>🎤 Sube el audio de la voz</b>mp3, wav, m4a… (o arrástralo aquí)<input type="file" id="fVoz" accept="audio/*"></label>
+    <div class="rec" id="recBox">
+      <div class="recor">— o grábala aquí con tu micro —</div>
+      <select id="recDev" hidden></select>
+      <button class="recbtn" id="recBtn" type="button">🔴 Grabar</button>
+      <div class="recmeter"><i id="recLvl"></i></div>
+      <div class="recinfo" id="recInfo">Pulsa Grabar, habla, y pulsa Parar. La primera vez el navegador te pedirá permiso para usar el micro.</div>
+      <audio id="recPlay" controls hidden></audio>
+      <a id="recDl" class="btn2" style="display:none;margin-top:8px">⬇ Descargar esta grabación</a>
+    </div>
     <div class="chk"><input type="checkbox" id="oBreath" checked><span>Quitar respiraciones y suspiros</span></div>
     <div class="ctl"><label>Respiraciones y suspiros <span id="vBr">Normal</span></label><input type="range" id="br" min="1" max="2" step="1" value="1"></div>
     <div class="ctl"><label>Acortar pausas entre frases <span id="vPs">Un poco</span></label><input type="range" id="ps" min="0" max="3" step="1" value="1"></div>
@@ -293,6 +303,31 @@ const marcaCambio=e=>{const t=e.target;if(!t||t.id==='name'||t.id==='pin'||t.id=
 document.addEventListener('input',marcaCambio);document.addEventListener('change',marcaCambio);
 $('#out').addEventListener('ended',()=>{$('#prevState').textContent='¿Te gusta? Descárgala abajo'});
 $('#out').addEventListener('play',()=>{if($('#stale').hidden)$('#prevState').textContent='Sonando…'});
+
+// ---- Grabar con el micro ----
+(function(){let st=null,mr=null,ch=[],t0=0,tm=null,ac=null,an=null,raf=0;const B=$('#recBtn'),I=$('#recInfo'),L=$('#recLvl'),D=$('#recDev'),A=$('#recPlay');
+ async function listDevs(){try{const d=(await navigator.mediaDevices.enumerateDevices()).filter(x=>x.kind==='audioinput');if(d.length<2||!d[0].label){D.hidden=true;return}
+  let sv='';try{sv=localStorage.getItem('estudioMic')||''}catch(e){}
+  D.innerHTML=d.map(x=>`<option value="${x.deviceId}">${x.label||'Micrófono'}</option>`).join('');if(sv&&d.some(x=>x.deviceId===sv))D.value=sv;D.hidden=false}catch(e){}}
+ D.onchange=()=>{try{localStorage.setItem('estudioMic',D.value)}catch(e){}};
+ function meter(){const a=new Uint8Array(an.fftSize);an.getByteTimeDomainData(a);let m=0;for(const v of a)m=Math.max(m,Math.abs(v-128));L.style.width=Math.min(100,m/128*160)+'%';raf=requestAnimationFrame(meter)}
+ function stopAll(){cancelAnimationFrame(raf);L.style.width='0';clearInterval(tm);if(st)st.getTracks().forEach(t=>t.stop());st=null;if(ac){ac.close();ac=null}B.classList.remove('on');B.textContent='🔴 Grabar'}
+ B.onclick=async()=>{
+  if(mr&&mr.state==='recording'){mr.stop();return}
+  if(!navigator.mediaDevices||!window.MediaRecorder){I.textContent='Este navegador no deja grabar. Usa Chrome o graba con el móvil y súbelo arriba.';return}
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{deviceId:D.value&&!D.hidden?{exact:D.value}:undefined,echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}})}
+  catch(e){I.textContent='No he podido usar el micro: revisa que esté conectado y dale permiso al navegador (icono del candado junto a la dirección).';return}
+  listDevs();ac=new AudioContext();an=ac.createAnalyser();an.fftSize=1024;ac.createMediaStreamSource(st).connect(an);meter();
+  ch=[];const mt=['audio/webm;codecs=opus','audio/mp4','audio/webm'].find(m=>MediaRecorder.isTypeSupported(m))||'';
+  mr=new MediaRecorder(st,mt?{mimeType:mt,audioBitsPerSecond:192000}:{});mr.ondataavailable=e=>e.data.size&&ch.push(e.data);
+  mr.onstop=async()=>{const secs=(Date.now()-t0)/1000;stopAll();if(secs<0.8){I.textContent='Demasiado corto, vuelve a probar.';return}
+   const ty=mr.mimeType||'audio/webm',ext=ty.includes('mp4')?'m4a':'webm',d=new Date(),nm=`grabacion-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.${ext}`;
+   const f=new File(ch,nm,{type:ty});A.src=URL.createObjectURL(f);A.hidden=false;const dl=$('#recDl');dl.href=A.src;dl.download=nm;dl.style.display='inline-block';I.textContent=`Grabado: ${secs.toFixed(1)} s. Escúchalo aquí abajo; si no te gusta, vuelve a grabar.`;await loadVoz(f)};
+  mr.start(250);t0=Date.now();B.classList.add('on');B.textContent='⏹ Parar  0:00';
+  tm=setInterval(()=>{const s=Math.floor((Date.now()-t0)/1000);B.textContent=`⏹ Parar  ${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;if(s>=240)mr.stop()},250);
+  I.textContent='Grabando… habla con normalidad. La barra de colores debe moverse al hablar (sin llegar siempre al rojo).'};
+ if(navigator.mediaDevices)listDevs();
+})();
 </script>
 </body>
 </html>
