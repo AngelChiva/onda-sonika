@@ -299,14 +299,22 @@ if("mediaSession" in navigator){try{navigator.mediaSession.setActionHandler("pla
 
 // Parrilla (hora de España)
 const P=[
- {n:"Sonika Non Stop",m:"Éxitos latinos, urbano y lo más viral del momento",d:"Todos los días",h:"24 horas"},
- {n:"Momento Remember",m:"Un clásico y un dance de los 90 para recordar",d:"Todos los días",h:"10, 14, 18 y 22 h"},
+ {n:"Sonika Non Stop",m:"Éxitos latinos, urbano y lo más viral del momento",d:"Todos los días",h:"todo el día"},
+ {n:"Tendencias Sonika",m:"Los temas que más suenan, más a menudo",d:"Todos los días",h:"cada 30 min · 8:00 – 22:00 (viernes a domingo hasta las 24:00)"},
+ {n:"Clásico Sonika",m:"Un clásico de los de siempre para cambiar de aires",d:"Todos los días",h:"cada 2 h y media · 8:00 – 22:00"},
+ {n:"Momento Dance 90",m:"Un dance de los 90 para recordar",d:"Todos los días",h:"10, 14 y 18 h (viernes a domingo, también a las 22 h)"},
  {n:"Viernes Tecnodance",m:"Dos horas seguidas del tecnodance de los 90 para empezar el finde",d:"Viernes",h:"19:00 – 21:00"},
- {n:"Tendencias Sonika",m:"Los temas que más suenan, más a menudo",d:"Todos los días",h:"cada 30 min · 8:00 – 24:00"},
- {n:"La Fiesta Sonika",m:"Dance, remember y flamenco house para darlo todo",d:"Muy pronto",h:"viernes a domingo por la noche",soon:1}
+ {n:"Noches Sonika · Clásicos",m:"Los clásicos de siempre para empezar la noche",d:"Lunes a jueves",h:"22:00 – 23:15"},
+ {n:"Noches Sonika · Baladas",m:"Las baladas de toda la vida",d:"Lunes a jueves",h:"23:15 – 24:00"},
+ {n:"Noches Sonika · Para dormir",m:"Piano, música clásica y bandas sonoras, sin anuncios",d:"Lunes a jueves",h:"24:00 – 2:00"}
 ];
-function draw(){const n=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Madrid"}));const h=n.getHours(),mi=n.getMinutes();
- const vr=n.getDay()===5&&h>=19&&h<21;const pr=vr?2:(([10,14,18,22].includes(h)&&mi>=10&&mi<50)?1:0);document.getElementById("parrilla").innerHTML=P.map((p,i)=>{const now=i===pr;
+function cur(n){const d=n.getDay(),t=n.getHours()*60+n.getMinutes(),lj=d>=1&&d<=4,mad=d>=2&&d<=5;
+ if(d===5&&t>=1140&&t<1260)return 4;
+ if(lj&&t>=1320&&t<1395)return 5;
+ if(lj&&t>=1395)return 6;
+ if(mad&&t<120)return 7;
+ return 0}
+function draw(){const n=new Date(new Date().toLocaleString("en-US",{timeZone:"Europe/Madrid"}));const pr=cur(n);document.getElementById("parrilla").innerHTML=P.map((p,i)=>{const now=i===pr;
  return `<div class="slot${now?" now":""}"${p.soon?' style="opacity:.6"':''}><div><b>${p.n}</b><span>${p.d} · ${p.h}</span><em>${p.m}</em></div>${now?'<i class="tag">AHORA</i>':(p.soon?'<i class="tag" style="background:#333;color:#ffb347">PRONTO</i>':'')}</div>`}).join("")}
 draw();setInterval(draw,60000);
 </script>
