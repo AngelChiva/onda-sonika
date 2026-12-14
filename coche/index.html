@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ONDA SONIKA · Modo coche</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sonika Coche">
+<meta name="theme-color" content="#0b0b0d">
+<link rel="apple-touch-icon" href="../logo.jpg">
+<link rel="icon" href="../logo.jpg">
+<style>
+:root{--bg:#0b0b0d;--fg:#fff;--mut:#9a9aa3;--acc:#ff7a00;--card:#17171b}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:max(20px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom));text-align:center}
+.top{display:flex;align-items:center;gap:10px;font-weight:900;letter-spacing:.12em;color:var(--acc);font-size:14px}
+.top img{width:34px;height:34px;border-radius:8px}
+.mid{width:100%;max-width:460px;display:flex;flex-direction:column;align-items:center;gap:22px}
+#play{width:min(62vw,260px);aspect-ratio:1;border-radius:50%;border:0;background:var(--acc);color:#000;font-size:min(22vw,92px);cursor:pointer;box-shadow:0 0 0 10px #ff7a0022;display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+#play.on{background:#fff}
+#song{font-size:22px;font-weight:800;line-height:1.25;min-height:2.5em}
+#art{font-size:16px;color:var(--mut);margin-top:-14px}
+.res{width:100%;background:var(--card);border-radius:14px;padding:14px}
+.res b{display:block;font-size:13px;color:var(--mut);font-weight:600;margin-bottom:8px}
+.bar{height:10px;border-radius:6px;background:#2a2a30;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#e33,#fc3,#3c3);transition:width .6s}
+#est{font-size:14px;color:var(--mut);margin-top:8px}
+.foot{font-size:12px;color:var(--mut);line-height:1.5;max-width:420px}
+.foot a{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="top"><img src="../logo.jpg" alt=""><span>ONDA SONIKA · MODO COCHE</span></div>
+<div class="mid">
+  <button id="play" aria-label="Escuchar">▶</button>
+  <div id="song">Pulsa para escuchar</div>
+  <div id="art">ONDA SONIKA</div>
+  <div class="res"><b>Música guardada por si pierdes cobertura</b><div class="bar"><i id="lvl"></i></div><div id="est">—</div></div>
+</div>
+<div class="foot">Este modo guarda unos segundos de música por adelantado: si entras en una zona sin cobertura, sigue sonando. Escuchas con unos segundos de retraso respecto al directo.<br>Para tenerlo como app: en Safari, botón Compartir → «Añadir a pantalla de inicio».<br><a href="../">Volver a la web</a></div>
+<audio id="a" playsinline preload="none"></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+const BASE="https://radio.ondasonika.com",EST="onda_sonika",SRC=BASE+"/hls/"+EST+"/live.m3u8",NP=BASE+"/api/nowplaying/"+EST,AACF=BASE+"/listen/"+EST+"/movil.aac";
+const a=document.getElementById("a"),B=document.getElementById("play"),S=document.getElementById("song"),R=document.getElementById("art"),L=document.getElementById("lvl"),E=document.getElementById("est");
+const NATIVE=!!a.canPlayType("application/vnd.apple.mpegurl");
+let hls=null,quiere=false,rt=null,fallos=0,hist=[];
+function setB(on){B.textContent=on?"❚❚":"▶";B.classList.toggle("on",on)}
+function start(){
+  clearTimeout(rt);
+  if(NATIVE){a.src=SRC+"?t="+Date.now();a.play().catch(()=>reintenta());return}
+  if(window.Hls&&Hls.isSupported()){
+    if(hls)hls.destroy();
+    hls=new Hls({liveSyncDurationCount:5,liveMaxLatencyDurationCount:8,maxBufferLength:90,backBufferLength:30,manifestLoadingMaxRetry:20,levelLoadingMaxRetry:20,fragLoadingMaxRetry:20,manifestLoadingRetryDelay:1000,levelLoadingRetryDelay:1000,fragLoadingRetryDelay:1000});
+    hls.on(Hls.Events.ERROR,(e,d)=>{if(!d.fatal)return;if(d.type===Hls.ErrorTypes.NETWORK_ERROR){E.textContent="Sin cobertura… sigue sonando lo guardado";hls.startLoad()}else if(d.type===Hls.ErrorTypes.MEDIA_ERROR){hls.recoverMediaError()}else reintenta()});
+    hls.loadSource(SRC);hls.attachMedia(a);a.play().catch(()=>{});return}
+  a.src=AACF+"?t="+Date.now();a.play().catch(()=>reintenta());
+}
+function reintenta(){if(!quiere)return;clearTimeout(rt);E.textContent="Reconectando…";const d=Math.min(1000*Math.pow(1.5,fallos++),6000);rt=setTimeout(start,d)}
+B.onclick=()=>{if(quiere){quiere=false;clearTimeout(rt);a.pause();if(hls){hls.destroy();hls=null}a.removeAttribute("src");a.load();setB(false);E.textContent="—";L.style.width="0";return}
+  quiere=true;fallos=0;setB(true);E.textContent="Conectando…";start()};
+a.addEventListener("playing",()=>{fallos=0});
+["error","ended"].forEach(ev=>a.addEventListener(ev,()=>{if(quiere&&(NATIVE||!hls))reintenta()}));
+a.addEventListener("pause",()=>{if(quiere&&!a.ended&&document.visibilityState==="visible"){/* pausa desde CarPlay o mando */quiere=false;setB(false)}});
+a.addEventListener("play",()=>{if(!quiere){quiere=true;setB(true)}});
+setInterval(()=>{
+  if(!quiere)return;let ahead=0;try{for(let i=0;i<a.buffered.length;i++)if(a.buffered.start(i)<=a.currentTime+0.5)ahead=Math.max(ahead,a.buffered.end(i)-a.currentTime)}catch(e){}
+  L.style.width=Math.min(100,ahead/40*100)+"%";
+  if(!a.paused&&a.readyState>2)E.textContent=ahead>3?`${Math.round(ahead)} segundos guardados`:"Cargando reserva…";
+  if(NATIVE&&quiere&&!a.paused&&a.readyState<3&&ahead<0.5){/* atascado sin datos */if(!a._st)a._st=Date.now();else if(Date.now()-a._st>8000){a._st=0;reintenta()}}else a._st=0;
+},1000);
+function retraso(){if(hls&&hls.latency)return hls.latency;let ahead=0;try{ahead=a.seekable.length?a.seekable.end(0)-a.currentTime:0}catch(e){}return ahead>0?ahead+10:30}
+function pinta(){const now=Date.now()/1000-retraso();let cur=hist.find(h=>h.t<=now)||hist[hist.length-1];if(!cur)return;
+  if(S.textContent!==cur.title||R.textContent!==cur.artist){S.textContent=cur.title||"ONDA SONIKA";R.textContent=cur.artist||"ONDA SONIKA";
+   if("mediaSession"in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:cur.title||"ONDA SONIKA",artist:cur.artist||"ONDA SONIKA",album:"ONDA SONIKA",artwork:[{src:cur.art||(location.origin+"/logo.jpg"),sizes:"512x512",type:"image/jpeg"}]})}}}
+async function np(){try{const j=await (await fetch(NP,{cache:"no-store"})).json();const t=x=>({t:x.played_at,title:x.song.title,artist:x.song.artist,art:x.song.art});
+  hist=[t(j.now_playing),...(j.song_history||[]).map(t)].sort((x,y)=>y.t-x.t);pinta()}catch(e){}}
+np();setInterval(np,15000);setInterval(pinta,3000);
+if("mediaSession"in navigator){navigator.mediaSession.setActionHandler("play",()=>{if(!quiere)B.click()});navigator.mediaSession.setActionHandler("pause",()=>{if(quiere)B.click()})}
+</script>
+</body>
+</html>
