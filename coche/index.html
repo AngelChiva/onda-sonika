@@ -46,7 +46,8 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:space
 <script>
 const BASE="https://radio.ondasonika.com",EST="onda_sonika",SRC=BASE+"/hls/"+EST+"/live.m3u8",NP=BASE+"/api/nowplaying/"+EST,AACF=BASE+"/listen/"+EST+"/movil.aac";
 const a=document.getElementById("a"),B=document.getElementById("play"),S=document.getElementById("song"),R=document.getElementById("art"),L=document.getElementById("lvl"),E=document.getElementById("est");
-const NATIVE=!!a.canPlayType("application/vnd.apple.mpegurl");
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const NATIVE=IOS?!!a.canPlayType("application/vnd.apple.mpegurl"):!(window.Hls&&Hls.isSupported())&&!!a.canPlayType("application/vnd.apple.mpegurl");
 let hls=null,quiere=false,rt=null,fallos=0,hist=[];
 function setB(on){B.textContent=on?"❚❚":"▶";B.classList.toggle("on",on)}
 function start(){
