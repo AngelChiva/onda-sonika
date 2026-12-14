@@ -173,7 +173,8 @@ footer{margin-top:34px;text-align:center;color:var(--mut);font-size:12px}
 
   <footer>ONDA SONIKA · Radio online</footer>
 </div>
-<audio id="audio" preload="none"></audio>
+<audio id="audio" preload="none" playsinline></audio>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
 <script>
 // ===== AJUSTES (rellenar aquí) =====
 const WHATSAPP="";              // ej. "34600111222" (sin + ni espacios). Vacío = no se muestra
@@ -265,36 +266,53 @@ if(PATROCINADORES.length){document.getElementById("spons").innerHTML=PATROCINADO
  document.getElementById("patro").hidden=false}
 const BASE="https://radio.ondasonika.com", EST="onda_sonika";
 const MOVIL=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent), MP3=BASE+"/listen/"+EST+"/radio.mp3", AAC=BASE+"/listen/"+EST+"/movil.aac";
-const HLS=BASE+"/hls/"+EST+"/live.m3u8";let STREAM=(MOVIL&&document.createElement("audio").canPlayType("application/vnd.apple.mpegurl"))?HLS:((MOVIL&&document.createElement("audio").canPlayType("audio/aac"))?AAC:MP3); const NP=BASE+"/api/nowplaying/"+EST;
+const HLS=BASE+"/hls/"+EST+"/live.m3u8";
+/* Emisión con reserva (HLS): el móvil guarda música por adelantado y no se corta al perder cobertura unos segundos */
+const IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const NATHLS=!!document.createElement("audio").canPlayType("application/vnd.apple.mpegurl");
+const HLSJS=!IOS&&!!(window.Hls&&Hls.isSupported());
+let STREAM=(IOS&&NATHLS)||HLSJS?HLS:((MOVIL&&document.createElement("audio").canPlayType("audio/aac"))?AAC:MP3);
+let hls=null; const NP=BASE+"/api/nowplaying/"+EST;
 const a=document.getElementById("audio"),btn=document.getElementById("btn"),ico=document.getElementById("ico"),
  est=document.getElementById("estado"),pl=document.getElementById("player");
 const PLAY='<path d="M8 5v14l11-7z"/>',PAUSE='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
 let on=false;
 /* reconexión automática: si se pierde la cobertura (coche, túneles…) vuelve a conectar sola */
 let quiere=false,rt=null,intentos=0,espera=null;
-function conecta(){clearTimeout(rt);a.src=STREAM+"?t="+Date.now();a.play().then(()=>{intentos=0;set(true)}).catch(()=>reintenta())}
+function carga(){if(hls){hls.destroy();hls=null}
+ if(STREAM===HLS&&HLSJS){hls=new Hls({liveSyncDurationCount:5,liveMaxLatencyDurationCount:8,maxBufferLength:90,backBufferLength:30,manifestLoadingMaxRetry:20,levelLoadingMaxRetry:20,fragLoadingMaxRetry:20,manifestLoadingRetryDelay:1000,levelLoadingRetryDelay:1000,fragLoadingRetryDelay:1000});
+  hls.on(Hls.Events.ERROR,(e,d)=>{if(!d.fatal)return;if(d.type===Hls.ErrorTypes.NETWORK_ERROR)hls.startLoad();else if(d.type===Hls.ErrorTypes.MEDIA_ERROR)hls.recoverMediaError();else reintenta()});
+  hls.loadSource(HLS);hls.attachMedia(a)}else a.src=STREAM+"?t="+Date.now()}
+function conecta(){clearTimeout(rt);carga();a.play().then(()=>{intentos=0;set(true)}).catch(()=>reintenta())}
 function reintenta(){if(!quiere)return;if(STREAM===HLS&&intentos>=3)STREAM=AAC;else if(STREAM===AAC&&intentos>=2)STREAM=MP3;clearTimeout(rt);est.textContent="RECONECTANDO…";const d=Math.min(1000*Math.pow(1.6,intentos++),8000);rt=setTimeout(conecta,d)}
 btn.onclick=()=>{
-  if(quiere){quiere=false;clearTimeout(rt);clearTimeout(espera);a.pause();a.removeAttribute("src");a.load();return set(false)}
+  if(quiere){quiere=false;clearTimeout(rt);clearTimeout(espera);a.pause();if(hls){hls.destroy();hls=null}a.removeAttribute("src");a.load();return set(false)}
   quiere=true;intentos=0;est.textContent="CONECTANDO…";
-  a.src=STREAM+"?t="+Date.now();
+  carga();
   a.play().then(()=>set(true)).catch(e=>{if(e&&e.name==="NotAllowedError"){quiere=false;set(false)}else reintenta()});
 };
-a.addEventListener("error",()=>reintenta());
+a.addEventListener("error",()=>{if(!hls)reintenta()});
 a.addEventListener("ended",()=>reintenta());
 a.addEventListener("stalled",()=>{if(quiere){clearTimeout(espera);espera=setTimeout(()=>{if(quiere&&a.readyState<3)reintenta()},6000)}});
 a.addEventListener("waiting",()=>{if(quiere){est.textContent="CARGANDO…";clearTimeout(espera);espera=setTimeout(()=>{if(quiere&&a.readyState<3)reintenta()},8000)}});
 a.addEventListener("playing",()=>{clearTimeout(espera);intentos=0;if(quiere)set(true)});
 window.addEventListener("online",()=>{if(quiere)conecta()});
-function set(v,keep){on=v;ico.innerHTML=v?PAUSE:PLAY;btn.classList.toggle("on",v);pl.classList.toggle("on-air",v);if(v)est.textContent="EN DIRECTO";else if(!keep)est.textContent="DALE AL PLAY"}
+function set(v,keep){on=v;ico.innerHTML=v?PAUSE:PLAY;btn.classList.toggle("on",v);pl.classList.toggle("on-air",v);if(v)est.textContent=reservaTxt();else if(!keep)est.textContent="DALE AL PLAY"}
 document.getElementById("vol").oninput=e=>a.volume=e.target.value;
 (function(){const t=new Audio();t.volume=0.5;const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
  if(ios||t.volume!==0.5){const v=document.querySelector(".vol");if(v)v.outerHTML='<div class="vol" style="font-size:13px;opacity:.75">🔊 Sube o baja el volumen con los botones del móvil</div>';}else a.volume=.9;})();
 
-async function np(){try{const r=await fetch(NP,{cache:"no-store"});if(!r.ok)return;const d=await r.json();const s=d.now_playing&&d.now_playing.song;
+function reserva(){let r=0;try{for(let i=0;i<a.buffered.length;i++)if(a.buffered.start(i)<=a.currentTime+0.5)r=Math.max(r,a.buffered.end(i)-a.currentTime)}catch(e){}return r}
+function reservaTxt(){const r=reserva();return STREAM===HLS&&r>4?`EN DIRECTO · ${Math.round(r)} s guardados`:"EN DIRECTO"}
+setInterval(()=>{if(on&&!a.paused&&a.readyState>2)est.textContent=reservaTxt()},2000);
+function retraso(){if(STREAM!==HLS)return 2;if(hls&&hls.latency)return hls.latency;let x=0;try{x=a.seekable.length?a.seekable.end(0)-a.currentTime:0}catch(e){}return x>0?x+10:30}
+let hist=[];
+async function np(){try{const r=await fetch(NP,{cache:"no-store"});if(!r.ok)return;const d=await r.json();const t=x=>({t:x.played_at,song:x.song});hist=[t(d.now_playing),...(d.song_history||[]).map(t)].sort((x,y)=>y.t-x.t);pintaNP()}catch(e){}}
+let ultimo="";
+function pintaNP(){try{const now=Date.now()/1000-(on?retraso():0);const c=hist.find(h=>h.t<=now)||hist[hist.length-1];const s=c&&c.song;if(!s)return;const k=(s.title||"")+"|"+(s.artist||"");if(k===ultimo)return;ultimo=k;
  if(s){document.getElementById("song").textContent=s.title||"ONDA SONIKA";document.getElementById("artist").textContent=s.artist||"ONDA SONIKA";
   if("mediaSession" in navigator){const L=location.origin+"/logo.jpg";navigator.mediaSession.metadata=new MediaMetadata({title:s.title||"ONDA SONIKA",artist:(s.artist||"")+" · ONDA SONIKA",album:"ONDA SONIKA",artwork:[{src:L,sizes:"512x512",type:"image/jpeg"}]});}}}catch(e){}}
-np();setInterval(np,20000);
+np();setInterval(np,20000);setInterval(pintaNP,3000);
 if("mediaSession" in navigator){try{navigator.mediaSession.setActionHandler("play",()=>{if(!on)btn.click()});navigator.mediaSession.setActionHandler("pause",()=>{if(on)btn.click()});navigator.mediaSession.setActionHandler("stop",()=>{if(on)btn.click()});}catch(e){}}
 
 // Parrilla (hora de España)
