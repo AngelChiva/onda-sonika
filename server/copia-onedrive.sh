@@ -20,7 +20,7 @@ BK="$VOL/azuracast_backups/_data"
 MEDIA=$(ls -d $VOL/azuracast_station_data/_data/*/media 2>/dev/null | head -1)
 
 # 1) Copias de AzuraCast (ajustes, listas, horarios): se guardan las de los últimos 14 días
-[ -d "$BK" ] && rclone copy "$BK" "$DEST/azuracast" --max-age 14d --include "*.zip" --include "*.tzst" --include "*.tar.gz"
+[ -d "$BK" ] && rclone copy "$BK" "$DEST/azuracast" --max-age 14d --include "*.zip" --include "*.zst" --include "*.gz"
 rclone delete "$DEST/azuracast" --min-age 30d 2>/dev/null || true
 
 # 2) Toda la música, cuñas y anuncios tal como están en la radio (espejo)
