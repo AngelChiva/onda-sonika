@@ -1,5 +1,5 @@
 #!/bin/bash
-# ONDA SONIKA · copia diaria del servidor a OneDrive (rclone, remoto "onedrive")
+# ONDA SONIKA · copia semanal del servidor a OneDrive (rclone, remoto "onedrive")
 # Instala: bash copia-onedrive.sh instalar   ·   Ejecuta a mano: bash copia-onedrive.sh
 set -e
 DEST="onedrive:ONDA SONIKA/COPIA SERVIDOR"
@@ -8,8 +8,8 @@ LOG=/var/log/copia-onedrive.log
 if [ "$1" = "instalar" ]; then
   command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | bash
   cp "$0" /usr/local/bin/copia-onedrive.sh && chmod +x /usr/local/bin/copia-onedrive.sh
-  echo "45 4 * * * root /usr/local/bin/copia-onedrive.sh >> $LOG 2>&1" > /etc/cron.d/copia-onedrive
-  echo "Instalado. Se hará cada noche a las 4:45."
+  echo "45 4 * * 1 root /usr/local/bin/copia-onedrive.sh >> $LOG 2>&1" > /etc/cron.d/copia-onedrive
+  echo "Instalado. Se hará cada lunes a las 4:45."
   exit 0
 fi
 
