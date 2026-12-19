@@ -218,7 +218,9 @@ def az_key(): return cfg().get("az_key") or AZ_KEY
 async def admin_config(req: Request):
     j = await req.json(); c = cfg()
     if j.get("az_key"): c["az_key"] = j["az_key"].strip()
-    (DATA / "config.json").write_text(json.dumps(c)); return {"ok": True}
+    (DATA / "config.json").write_text(json.dumps(c))
+    threading.Thread(target=lambda: (_sync_canciones() if az_key() else None), daemon=True).start()
+    return {"ok": True}
 
 @app.get("/admin/audio/{code}.mp3", dependencies=[Depends(admin)])
 def admin_audio(code: str):
