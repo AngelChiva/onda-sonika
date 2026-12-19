@@ -2,7 +2,7 @@
 # ONDA SONIKA · copia semanal del servidor a OneDrive (rclone, remoto "onedrive")
 # Instala: bash copia-onedrive.sh instalar   ·   Ejecuta a mano: bash copia-onedrive.sh
 set -e
-DEST="onedrive:ONDA SONIKA/COPIA SERVIDOR"
+DEST="onedrive:ONDA SONIKA/COPIAS DE SEGURIDAD"
 LOG=/var/log/copia-onedrive.log
 
 if [ "$1" = "instalar" ]; then
