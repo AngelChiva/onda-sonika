@@ -11,7 +11,7 @@ if [ "$1" = "instalar" ]; then
   command -v unzip >/dev/null || apt-get install -y unzip
   command -v rclone >/dev/null || curl -fsSL https://rclone.org/install.sh | bash
   cp "$0" /usr/local/bin/copia-onedrive.sh && chmod +x /usr/local/bin/copia-onedrive.sh
-  echo "45 4 * * 1 root /usr/local/bin/copia-onedrive.sh >> $LOG 2>&1" > /etc/cron.d/copia-onedrive
+  echo "45 4 * * 1 root /bin/bash /usr/local/bin/copia-onedrive.sh >> $LOG 2>&1" > /etc/cron.d/copia-onedrive
   echo "Instalado. Se hará cada lunes a las 4:45."
   exit 0
 fi
